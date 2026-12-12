@@ -71,6 +71,10 @@ def ping_provider(cfg, provider: str) -> tuple[bool, str]:
             "https://api.anthropic.com/v1/models",
             {"x-api-key": key, "anthropic-version": "2023-06-01"},
         ),
+        "google": (
+            "https://generativelanguage.googleapis.com/v1beta/models",
+            {"x-goog-api-key": key},
+        ),
         "deepgram": ("https://api.deepgram.com/v1/projects", {"Authorization": f"Token {key}"}),
         "cartesia": (
             "https://api.cartesia.ai/voices",

@@ -40,6 +40,12 @@ def test_bot_module_imports():
             "AnthropicLLMService",
             "CartesiaTTSService",
         ),
+        (
+            {"LLM_PROVIDER": "google", "GOOGLE_API_KEY": "AIza-test", "LLM_MODEL": ""},
+            "OpenAISTTService",
+            "GoogleLLMService",
+            "OpenAIRealtimeTTSService",
+        ),
     ],
 )
 def test_service_factory(base_env, overrides, stt_cls, llm_cls, tts_cls):

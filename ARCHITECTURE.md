@@ -9,7 +9,7 @@ không ghi API key. `voice-agent submission-check` fail nếu còn chữ `TODO`.
 
 Âm thanh từ micro trình duyệt đi qua WebRTC (`localhost:7860/client`) vào pipeline Pipecat.
 Silero VAD quyết định khi nào người dùng nói xong, Deepgram chuyển giọng nói thành chữ, Gemini
-đọc câu hỏi và gọi tool `search_knowledge` để lấy đoạn quy chế liên quan, Cartesia đọc câu trả
+(`GoogleLLMService`) đọc câu hỏi và gọi tool `search_knowledge` để lấy đoạn quy chế liên quan, Cartesia đọc câu trả
 lời thành giọng nói và gửi ngược về trình duyệt. Mỗi lượt người dùng và bot được ghi vào
 `logs/transcript-<session>.jsonl` (`src/voice_agent/transcript.py`).
 
@@ -37,7 +37,7 @@ cảnh báo học tập và buộc thôi học. Ngoài phạm vi: mức học ph
 | Thành phần | Provider / model | Tham số chính | Lý do chọn |
 | --- | --- | --- | --- |
 | STT | Deepgram `nova-3` | `STT_MODEL=` (để trống = `nova-3`, mặc định trong `config.py`), `AGENT_LANGUAGE=vi` | Có free credit khi đăng ký, streaming nhanh, hỗ trợ tiếng Việt. Không dùng OpenAI vì cần nạp tiền |
-| LLM | Google Gemini `gemini-3.5-flash-lite` qua endpoint tương thích OpenAI | `LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/`, `LLM_TEMPERATURE=0.3`, `LLM_MAX_TOKENS=300` | Free tier. Đã thử gọi tool thật: gọi `search_knowledge` đúng và từ chối đúng câu ngoài phạm vi. `gemini-2.5-flash` trả 404 với tài khoản mới. `gemini-3.5-flash` có thinking ẩn và gọi tool lặp ở lượt hai |
+| LLM | Google Gemini `gemini-3.5-flash-lite` qua `GoogleLLMService` của Pipecat (`LLM_PROVIDER=google`, provider thêm vào `services.py`) | `GOOGLE_API_KEY`, `LLM_TEMPERATURE=0.3`, `LLM_MAX_TOKENS=300` | Free tier. Ban đầu đi qua endpoint tương thích OpenAI (`LLM_BASE_URL`), nhưng lần chạy voice đầu tiên chết ở lượt sau tool call: Gemini 3.x trả 400 "Function call is missing a thought_signature" vì `OpenAILLMService` làm rơi trường `extra_content.google.thought_signature`. `GoogleLLMService` giữ chữ ký này. `gemini-2.5-flash` và `gemini-2.5-flash-lite` trả 404 với tài khoản mới. `gemini-3.5-flash` có thinking ẩn và gọi tool lặp ở lượt hai |
 | TTS | Cartesia (model mặc định của Pipecat) | `TTS_VOICE=311de63c-7fb4-4a21-b920-a006550b3c98` ("Hai - Booking Desk", `language=vi` theo API Cartesia) | Gói free, có giọng tiếng Việt. Lưu ý `TTS_SPEED` và `TTS_INSTRUCTIONS` chỉ áp dụng cho OpenAI, `services.py` không truyền sang Cartesia |
 | VAD / turn-taking | Silero VAD | `VAD_STOP_SECS=0.2`, `VAD_CONFIDENCE=0.7`, `ALLOW_INTERRUPTIONS=true` | Giá trị mặc định của lab. Cấu hình chốt sau CP4: TODO |
 | Knowledge base | `knowledge/faq.md`, 28 mục, trích từ QĐ 4600/QĐ-ĐHBK (2023), mỗi câu trả lời ghi số Điều | `KB_TOP_K=3`, `KB_MIN_SCORE=0.2` | Tìm kiếm từ khoá có IDF, không dấu. Retrieval offline 97% (32/33) trên bộ eval, 7/10 trên bộ held-out (xem `docs/EVALUATION.md`) |
@@ -90,7 +90,7 @@ Kết luận cấu hình chốt và trade-off: TODO
 
 ## 6. Reproducibility
 
-- Python 3.13.16, `pipecat-ai` 1.18.0, `deepgram-sdk` 7.23.0 (cài bằng `pip install -e ".[dev]"`).
+- Python 3.13.16, `pipecat-ai` 1.18.0 (extra `google`), `google-genai` 3.9.0, `deepgram-sdk` 7.23.0 (cài bằng `pip install -e ".[dev]"`).
 - Model: Deepgram `nova-3`, Gemini `gemini-3.5-flash-lite`, Cartesia (model mặc định của Pipecat 1.18.0), Silero VAD.
 - Lệnh: `voice-agent check --online`, `voice-agent eval`, `voice-agent run`, rồi mở `http://localhost:7860/client` trên Chrome.
 - Máy: Windows 10 (10.0.19045), CPU Intel 64-bit.
