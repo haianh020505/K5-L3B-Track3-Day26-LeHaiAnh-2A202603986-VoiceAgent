@@ -7,43 +7,74 @@ không ghi API key. `voice-agent submission-check` fail nếu còn chữ `TODO`.
 
 ## 1. System overview
 
-Mô tả luồng từ âm thanh người dùng đến âm thanh trả lời, gồm transport, VAD, STT, LLM, tool,
-TTS và nơi ghi transcript. Sửa sơ đồ nếu bạn thay đổi pipeline.
+Âm thanh từ micro trình duyệt đi qua WebRTC (`localhost:7860/client`) vào pipeline Pipecat.
+Silero VAD quyết định khi nào người dùng nói xong, Deepgram chuyển giọng nói thành chữ, Gemini
+đọc câu hỏi và gọi tool `search_knowledge` để lấy đoạn quy chế liên quan, Cartesia đọc câu trả
+lời thành giọng nói và gửi ngược về trình duyệt. Mỗi lượt người dùng và bot được ghi vào
+`logs/transcript-<session>.jsonl` (`src/voice_agent/transcript.py`).
 
 ```text
-Mic ─► WebRTC ─► VAD ─► STT ─► LLM ◄──► search_knowledge
-                                │
-Loa ◄── WebRTC ◄──────── TTS ◄──┘
+Mic ─► WebRTC ─► Silero VAD ─► Deepgram STT ─► Gemini LLM ◄──► search_knowledge (knowledge/faq.md)
+                                                    │
+Loa ◄── WebRTC ◄──────────────── Cartesia TTS ◄─────┘
+                                                    └──► logs/transcript-*.jsonl
 ```
 
-TODO: domain đã chọn, người dùng mục tiêu, phạm vi câu hỏi agent được trả lời.
+**Domain:** Quy chế đào tạo đại học của Đại học Bách khoa Hà Nội, ban hành kèm Quyết định
+4600/QĐ-ĐHBK ngày 09/06/2023 ([nguồn PDF](https://soict.hust.edu.vn/qcdtdh_2023)).
+
+**Người dùng mục tiêu:** sinh viên đại học hệ chính quy của ĐHBK Hà Nội cần tra nhanh quy định
+học vụ bằng giọng nói.
+
+**Phạm vi câu hỏi:** 28 mục lấy từ Chương I và II của quy chế: học kỳ, tín chỉ, đăng ký học
+phần, cách tính điểm và quy đổi điểm, thi và phúc tra, GPA/CPA, học phí khi rút môn, xếp hạng
+năm học và học lực, đồ án và điều kiện tốt nghiệp, nghỉ học tạm thời, chuyển ngành, song bằng,
+cảnh báo học tập và buộc thôi học. Ngoài phạm vi: mức học phí cụ thể, học bổng, ký túc xá,
+điểm chuẩn, chương trình kỹ sư, thạc sĩ, tiến sĩ, và mọi chủ đề không thuộc quy chế.
 
 ## 2. Thành phần và cấu hình chốt
 
 | Thành phần | Provider / model | Tham số chính | Lý do chọn |
 | --- | --- | --- | --- |
-| STT | TODO | TODO | TODO |
-| LLM | TODO | TODO | TODO |
-| TTS | TODO | TODO | TODO |
-| VAD / turn-taking | TODO | TODO | TODO |
-| Knowledge base | TODO (số mục, nguồn) | `KB_TOP_K`, `KB_MIN_SCORE` | TODO |
+| STT | Deepgram `nova-3` | `STT_MODEL=` (để trống = `nova-3`, mặc định trong `config.py`), `AGENT_LANGUAGE=vi` | Có free credit khi đăng ký, streaming nhanh, hỗ trợ tiếng Việt. Không dùng OpenAI vì cần nạp tiền |
+| LLM | Google Gemini `gemini-3.5-flash-lite` qua endpoint tương thích OpenAI | `LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/`, `LLM_TEMPERATURE=0.3`, `LLM_MAX_TOKENS=300` | Free tier. Đã thử gọi tool thật: gọi `search_knowledge` đúng và từ chối đúng câu ngoài phạm vi. `gemini-2.5-flash` trả 404 với tài khoản mới. `gemini-3.5-flash` có thinking ẩn và gọi tool lặp ở lượt hai |
+| TTS | Cartesia (model mặc định của Pipecat) | `TTS_VOICE=311de63c-7fb4-4a21-b920-a006550b3c98` ("Hai - Booking Desk", `language=vi` theo API Cartesia) | Gói free, có giọng tiếng Việt. Lưu ý `TTS_SPEED` và `TTS_INSTRUCTIONS` chỉ áp dụng cho OpenAI, `services.py` không truyền sang Cartesia |
+| VAD / turn-taking | Silero VAD | `VAD_STOP_SECS=0.2`, `VAD_CONFIDENCE=0.7`, `ALLOW_INTERRUPTIONS=true` | Giá trị mặc định của lab. Cấu hình chốt sau CP4: TODO |
+| Knowledge base | `knowledge/faq.md`, 28 mục, trích từ QĐ 4600/QĐ-ĐHBK (2023), mỗi câu trả lời ghi số Điều | `KB_TOP_K=3`, `KB_MIN_SCORE=0.2` | Tìm kiếm từ khoá có IDF, không dấu. Retrieval offline 97% (32/33) trên bộ eval, 7/10 trên bộ held-out (xem `docs/EVALUATION.md`) |
 
 ## 3. Grounding và an toàn
 
-TODO: system prompt bắt buộc điều gì; khi nào gọi tool; xử lý `found=false`; cách tránh
-LLM trả lời ngoài tài liệu; thông tin nào không ghi vào log.
+- **System prompt** (`src/voice_agent/prompts.py`) bắt buộc: trả lời tiếng Việt, tối đa 3 câu
+  ngắn, không markdown hay ký hiệu vì câu trả lời được đọc thành giọng nói; mọi câu hỏi kiến
+  thức phải gọi `search_knowledge` trước và chỉ dùng thông tin tool trả về.
+- **Khi nào gọi tool:** mọi câu hỏi kiến thức. Câu chào, cảm ơn, tạm biệt thì trả lời trực tiếp.
+- **`found=false`:** tool trả về danh sách rỗng khi không có mục nào đạt `KB_MIN_SCORE`, nên LLM
+  không có dữ liệu để bịa. Prompt yêu cầu nói đúng câu "Xin lỗi, mình chưa có thông tin này trong
+  tài liệu." rồi gợi ý chủ đề khác.
+- **Retrieval trả về mục sai:** với câu "học phí một tín chỉ năm nay bao nhiêu tiền", retrieval
+  trả `found=true` với mục về rút học phần (điểm 0.25). Khi thử gọi thật bằng text,
+  `gemini-3.5-flash-lite` vẫn từ chối vì đoạn tài liệu không chứa mức học phí. Lớp prompt chặn
+  được lỗi của lớp retrieval trong trường hợp này.
+- **Tránh trả lời ngoài tài liệu:** KB chỉ chứa nội dung trích từ quy chế, kèm số Điều để đối
+  chiếu. `temperature=0.3` để giảm câu trả lời sáng tác.
+- **Log:** transcript chỉ ghi text từng lượt (`ts`, `session`, `role`, `text`, `interrupted`),
+  không ghi audio, không ghi API key. `logs/*` nằm trong `.gitignore`. `voice-agent check` che key
+  khi in cấu hình. Không yêu cầu người dùng nói họ tên hay MSSV.
 
 ## 4. Thí nghiệm tuning
 
 Đo latency = từ lúc ngừng nói đến lúc nghe tiếng đầu tiên của bot (bấm giờ hoặc đọc TTFB
 trong log). Mỗi cấu hình hỏi cùng ≥ 5 câu.
 
+Baseline của bài này không phải `.env.example` (cấu hình OpenAI cần trả phí), mà là cấu hình
+miễn phí ở mục 2. Mỗi cấu hình chỉ đổi một nhóm tham số so với baseline.
+
 | # | Thay đổi so với baseline | Latency TB (s) | Số lần bị cắt lời | Đúng / tổng | Nhận xét |
 | --- | --- | ---: | ---: | ---: | --- |
-| 0 | Baseline (`.env.example`) | TODO | TODO | TODO | TODO |
-| 1 | TODO | TODO | TODO | TODO | TODO |
-| 2 | TODO | TODO | TODO | TODO | TODO |
-| 3 | TODO | TODO | TODO | TODO | TODO |
+| 0 | Baseline: Deepgram `nova-3`, `gemini-3.5-flash-lite`, Cartesia, `VAD_STOP_SECS=0.2` | TODO | TODO | TODO | TODO |
+| 1 | `VAD_STOP_SECS=0.6` | TODO | TODO | TODO | TODO |
+| 2 | `LLM_MODEL=gemini-3.5-flash` | TODO | TODO | TODO | TODO |
+| 3 | `STT_MODEL=nova-2` | TODO | TODO | TODO | TODO |
 
 Kết luận cấu hình chốt và trade-off: TODO
 
@@ -51,12 +82,16 @@ Kết luận cấu hình chốt và trade-off: TODO
 
 | Tình huống | Hành vi mong muốn | Đã kiểm tra? |
 | --- | --- | --- |
-| Câu hỏi ngoài tài liệu | Từ chối lịch sự, gợi ý chủ đề khác | TODO |
-| STT nghe sai / câu mơ hồ | Hỏi lại một câu ngắn | TODO |
-| Người dùng ngắt lời | TODO | TODO |
-| Provider lỗi 401/429/timeout | TODO | TODO |
-| Người dùng im lặng lâu | TODO | TODO |
+| Câu hỏi ngoài tài liệu | Từ chối lịch sự, gợi ý chủ đề khác | Text: có, `gemini-3.5-flash-lite` từ chối câu học phí. Voice: TODO |
+| STT nghe sai / câu mơ hồ | Hỏi lại một câu ngắn (quy tắc 6 trong system prompt) | TODO |
+| Người dùng ngắt lời | Bot dừng nói ngay, nghe câu mới (`ALLOW_INTERRUPTIONS=true`). Transcript ghi `interrupted=true` cho lượt bị cắt | TODO |
+| Provider lỗi 401/429/timeout | Key sai bị chặn từ lúc khởi động bằng `voice-agent check --online`. Lỗi lúc chạy thì Pipecat log lỗi, lượt đó không có câu trả lời, người dùng hỏi lại | 401: có, `check --online` xác nhận 3 key hợp lệ. Gemini từng trả 503 "high demand" khi thử bằng text. Lúc chạy voice: TODO |
+| Người dùng im lặng lâu | Bot chờ, không tự nói (chưa làm bài nâng cao D) | TODO |
 
 ## 6. Reproducibility
 
-TODO: phiên bản Python, `pipecat-ai`, model, lệnh chạy, phần cứng/mạng khi đo latency.
+- Python 3.13.16, `pipecat-ai` 1.18.0, `deepgram-sdk` 7.23.0 (cài bằng `pip install -e ".[dev]"`).
+- Model: Deepgram `nova-3`, Gemini `gemini-3.5-flash-lite`, Cartesia (model mặc định của Pipecat 1.18.0), Silero VAD.
+- Lệnh: `voice-agent check --online`, `voice-agent eval`, `voice-agent run`, rồi mở `http://localhost:7860/client` trên Chrome.
+- Máy: Windows 10 (10.0.19045), CPU Intel 64-bit.
+- Mạng, tai nghe hay loa ngoài khi đo latency: TODO
