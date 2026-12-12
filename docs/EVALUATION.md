@@ -67,4 +67,25 @@ Lỗi đã thấy ở bước offline (retrieval):
    mục rút học phần. Với câu học phí, LLM vẫn từ chối đúng vì đoạn tài liệu không có mức tiền
    (đã thử bằng text với `gemini-3.5-flash-lite`).
 
-Lỗi khi hỏi bằng giọng nói (STT, prompt, TTS): TODO
+Quan sát ở CP1 (baseline, phiên `64ae3ee2` và `812f2b8b`, ngày 12/12/2026):
+
+3. **Tích hợp LLM, chữ ký thought_signature.** Phiên voice đầu tiên (`812f2b8b`) chết ngay câu
+   đầu: Gemini gọi tool đúng nhưng trả HTTP 400 ở lượt sau, Pipecat báo LLM "can no longer do its
+   job". Nguyên nhân: Gemini 3.x bắt buộc gửi lại `thought_signature` của tool call, còn
+   `OpenAILLMService` (endpoint tương thích OpenAI) làm rơi trường này. Đã sửa bằng provider
+   `google` dùng `GoogleLLMService` (commit `2b858e3`). Phiên sau (`64ae3ee2`) chạy đủ.
+4. **STT nghe sai từ, LLM vẫn hiểu.** "Ký túc xá" thành "Túc xà", "buộc thôi học" thành "buộc tôi
+   học", "thì có được" thành "chỉ có được". Cả ba câu vẫn được trả lời hoặc từ chối đúng.
+5. **Từ chối không qua tool.** Với "Túc xà bách khoa ở đâu", LLM từ chối ngay mà không gọi
+   `search_knowledge`, trái quy tắc 3 của prompt. Kết quả đúng nhưng không chứng minh được bằng tool.
+6. **Ngắt nhầm bởi tiếng ngắn.** Một tiếng "À" (22:47:40) chen vào ngay trước khi bot nói, câu trả lời
+   về buộc thôi học bị bỏ và bot đáp lại "À" bằng "Mình có thể giúp gì thêm". Ngắt lời chủ động
+   ("À thôi") thì hoạt động đúng, transcript ghi `interrupted=true`.
+7. **Câu ngập ngừng không bị cắt** dù `VAD_STOP_SECS=0.2`, vì Pipecat 1.18 còn dùng
+   `TurnAnalyzerUserTurnStopStrategy` để quyết định người dùng đã nói xong chưa.
+
+Latency CP1 (từ "User stopped speaking" đến "Bot started speaking" trong log, 7 lượt): trung bình
+1,49s, trung vị 1,59s, nhỏ nhất 0,91s, lớn nhất 2,09s. Lượt có gọi tool cần hai lần gọi LLM liên
+tiếp (TTFB khoảng 0,6s mỗi lần), STT khoảng 0,5s, TTS khoảng 0,18s.
+
+Lỗi khi hỏi đủ bộ câu bằng giọng nói ở CP5: TODO
