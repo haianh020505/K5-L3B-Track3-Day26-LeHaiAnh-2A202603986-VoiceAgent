@@ -39,7 +39,7 @@ cảnh báo học tập và buộc thôi học. Ngoài phạm vi: mức học ph
 | STT | Deepgram `nova-3` | `STT_MODEL=` (để trống = `nova-3`, mặc định trong `config.py`), `AGENT_LANGUAGE=vi` | Có free credit khi đăng ký, streaming nhanh, hỗ trợ tiếng Việt. Không dùng OpenAI vì cần nạp tiền |
 | LLM | Google Gemini `gemini-3.5-flash-lite` qua `GoogleLLMService` của Pipecat (`LLM_PROVIDER=google`, provider thêm vào `services.py`) | `GOOGLE_API_KEY`, `LLM_TEMPERATURE=0.3`, `LLM_MAX_TOKENS=300` | Free tier. Ban đầu đi qua endpoint tương thích OpenAI (`LLM_BASE_URL`), nhưng lần chạy voice đầu tiên chết ở lượt sau tool call: Gemini 3.x trả 400 "Function call is missing a thought_signature" vì `OpenAILLMService` làm rơi trường `extra_content.google.thought_signature`. `GoogleLLMService` giữ chữ ký này. `gemini-2.5-flash` và `gemini-2.5-flash-lite` trả 404 với tài khoản mới. `gemini-3.5-flash` có thinking ẩn và gọi tool lặp ở lượt hai |
 | TTS | Cartesia (model mặc định của Pipecat) | `TTS_VOICE=311de63c-7fb4-4a21-b920-a006550b3c98` ("Hai - Booking Desk", `language=vi` theo API Cartesia) | Gói free, có giọng tiếng Việt. Lưu ý `TTS_SPEED` và `TTS_INSTRUCTIONS` chỉ áp dụng cho OpenAI, `services.py` không truyền sang Cartesia |
-| VAD / turn-taking | Silero VAD | `VAD_STOP_SECS=0.2`, `VAD_CONFIDENCE=0.7`, `ALLOW_INTERRUPTIONS=true` | Giá trị mặc định của lab. Cấu hình chốt sau CP4: TODO |
+| VAD / turn-taking | Silero VAD | `VAD_STOP_SECS=0.2`, `VAD_CONFIDENCE=0.7`, `ALLOW_INTERRUPTIONS=true` | Giữ mặc định sau CP4: VAD 0.6 không giảm lần cắt lời nào, chỉ chậm hơn (mục 4). Hết lượt thực tế do smart turn của Pipecat quyết định |
 | Knowledge base | `knowledge/faq.md`, 28 mục, trích từ QĐ 4600/QĐ-ĐHBK (2023), mỗi câu trả lời ghi số Điều | `KB_TOP_K=3`, `KB_MIN_SCORE=0.2` | Tìm kiếm từ khoá có IDF, không dấu. Retrieval offline 97% (32/33) trên bộ eval, 7/10 trên bộ held-out (xem `docs/EVALUATION.md`) |
 
 ## 3. Grounding và an toàn
@@ -81,18 +81,29 @@ Số lần bị cắt lời do người nói đếm. Mỗi cấu hình chỉ có
 | 0 | Baseline: Deepgram `nova-3`, `gemini-3.5-flash-lite`, Cartesia, `VAD_STOP_SECS=0.2` | 2,80 (trung vị 2,12) | 0 | 5 / 5 | Lượt 1 mất 6,12s: smart turn chốt "nói xong" sau "Trượt bao nhiêu", phần cuối câu tới muộn mở lượt mới theo transcription, chờ timeout khoảng 5s. Bốn lượt còn lại 1,57 đến 2,13s. Mỗi lượt gọi LLM hai lần (TTFB 0,43 đến 0,98s), STT khoảng 0,5s, TTS khoảng 0,19s |
 | 1 | `VAD_STOP_SECS=0.6` | 2,83 (trung vị 2,33) | 0 | 5 / 5 | Trung vị chậm hơn baseline 0,21s, dưới ngưỡng nhiễu, không cắt lời ít hơn vì baseline cũng 0 lần. Lượt 2 mất 5,12s: smart turn đoán câu chưa xong và chờ 3s im lặng. Pipecat cảnh báo stop_secs 0.6 khác mức khuyến nghị 0.2 và bỏ thời gian chờ STT, TTFB của Deepgram tăng từ khoảng 0,5s lên khoảng 0,92s |
 | 2 | `LLM_MODEL=gemini-3.5-flash` | 6,79 (trung vị 8,44) | 0 | 5 / 5 nội dung, cả 5 câu bị đọc lặp | LLM TTFB 3 đến 16s (câu đầu 15,85s, người dùng phải hỏi "Alo"). Mỗi câu trả lời được gửi sang TTS hai lần nên bot đọc lặp, chưa rõ nguyên nhân, không gặp với `flash-lite`. Model viết số thập phân bằng dấu chấm ("7.0", "2.0"), Cartesia đọc không ra; `flash-lite` viết "7,9", "hai phẩy không". Loại cấu hình này |
-| 3 | `STT_MODEL=nova-2` | TODO | TODO | TODO | TODO |
+| 3 | `STT_MODEL=nova-2` | 2,50 (trung vị 1,99) | 0 | 5 / 5 | Trung vị nhanh hơn baseline 0,13s, dưới ngưỡng nhiễu. STT nghe chuẩn cả câu 3/5, bằng baseline (`nova-3` ở cấu hình 0 và 1: 3/5 và 2/5), lỗi kiểu "tuổi đa", "tiền chỉ". Lượt 3 mất 4,79s do smart turn chờ 3s. STT TTFB khoảng 0,40 đến 0,46s |
 
-Kết luận cấu hình chốt và trade-off: TODO
+Kết luận cấu hình chốt và trade-off: giữ **cấu hình 0 (baseline)**, thêm một quy tắc vào system prompt: viết số thập phân bằng
+dấu phẩy ("7,5", "2,0"), vì Cartesia không đọc được "7.0" (thấy ở cấu hình 2).
+
+- Cấu hình 1 (VAD 0.6) chậm hơn ở trung vị mà không giảm lần cắt lời nào (baseline đã là 0). Câu ngập ngừng không bị cắt ngay cả
+  với VAD 0.2 vì Pipecat 1.18 dùng smart turn để quyết định hết lượt, nên tăng VAD chỉ cộng thêm thời gian chờ.
+- Cấu hình 2 (`gemini-3.5-flash`) chậm gấp khoảng 3 lần và đọc lặp mọi câu trả lời. Loại.
+- Cấu hình 3 (`nova-2`) không khác baseline vượt ngưỡng nhiễu, cả về latency lẫn độ chính xác STT trên 5 câu. Giữ `nova-3`,
+  model mặc định của `config.py`.
+- Trade-off còn lại không nằm ở tham số `.env`: smart turn đoán sai hết lượt với câu tiếng Việt ở 4/20 lượt (chốt quá sớm rồi
+  chờ timeout khoảng 5s, hoặc đoán chưa xong rồi chờ 3s im lặng), làm latency lên 4,7 đến 6,1s. Mỗi lượt có tool còn cần hai lần
+  gọi LLM, khoảng 1,2s. Hướng giảm tiếp: chỉnh hoặc thay chiến lược hết lượt của Pipecat cho tiếng Việt, và cho LLM trả lời
+  luôn câu chào hỏi không cần tool.
 
 ## 5. Failure policy
 
 | Tình huống | Hành vi mong muốn | Đã kiểm tra? |
 | --- | --- | --- |
-| Câu hỏi ngoài tài liệu | Từ chối lịch sự, gợi ý chủ đề khác | Text: có, `gemini-3.5-flash-lite` từ chối câu học phí. Voice: TODO |
-| STT nghe sai / câu mơ hồ | Hỏi lại một câu ngắn (quy tắc 6 trong system prompt) | TODO |
-| Người dùng ngắt lời | Bot dừng nói ngay, nghe câu mới (`ALLOW_INTERRUPTIONS=true`). Transcript ghi `interrupted=true` cho lượt bị cắt | TODO |
-| Provider lỗi 401/429/timeout | Key sai bị chặn từ lúc khởi động bằng `voice-agent check --online`. Lỗi lúc chạy thì Pipecat log lỗi, lượt đó không có câu trả lời, người dùng hỏi lại | 401: có, `check --online` xác nhận 3 key hợp lệ. Gemini từng trả 503 "high demand" khi thử bằng text. Lúc chạy voice: TODO |
+| Câu hỏi ngoài tài liệu | Từ chối lịch sự, gợi ý chủ đề khác | Có. Voice: "ký túc xá" (CP1) và "học phí một tín chỉ" ở cả 4 cấu hình CP4 đều bị từ chối |
+| STT nghe sai / câu mơ hồ | Hỏi lại một câu ngắn (quy tắc 6 trong system prompt) | Có một phần: STT nghe sai "Túc xà", "buộc tôi học", "tiến chỉ", "tuổi đa" nhưng LLM vẫn hiểu và trả lời đúng, chưa gặp câu mơ hồ tới mức bot phải hỏi lại |
+| Người dùng ngắt lời | Bot dừng nói ngay, nghe câu mới (`ALLOW_INTERRUPTIONS=true`). Transcript ghi `interrupted=true` cho lượt bị cắt | Có (CP1, phiên `64ae3ee2`): bot dừng sau "Sinh viên bị buộc thôi học khi bị". Một tiếng "À" của người dùng cũng đủ ngắt bot |
+| Provider lỗi 401/429/timeout | Key sai bị chặn từ lúc khởi động bằng `voice-agent check --online`. Lỗi lúc chạy thì Pipecat log lỗi, lượt đó không có câu trả lời, người dùng hỏi lại | 401: có, `check --online` xác nhận 3 key hợp lệ. Gemini từng trả 503 "high demand" khi thử bằng text. Lúc chạy voice (phiên `812f2b8b`): lỗi 400 làm Pipecat đánh dấu LLM "can no longer do its job", bot im lặng đến hết phiên, người dùng phải kết nối lại |
 | Người dùng im lặng lâu | Bot chờ, không tự nói (chưa làm bài nâng cao D) | TODO |
 
 ## 6. Reproducibility
