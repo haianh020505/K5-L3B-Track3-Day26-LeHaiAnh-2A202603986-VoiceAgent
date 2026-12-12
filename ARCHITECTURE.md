@@ -70,14 +70,16 @@ Baseline của bài này không phải `.env.example` (cấu hình OpenAI cần 
 miễn phí ở mục 2. Mỗi cấu hình chỉ đổi một nhóm tham số so với baseline.
 
 Cách đo: mỗi cấu hình hỏi cùng 5 câu (cảnh báo học tập, số tín chỉ tối đa, "bảy phẩy năm", điều kiện ra trường,
-học phí một tín chỉ). Latency tính từ sự kiện `User stopped speaking` đầu tiên của lượt đến `Bot started speaking` trong log
-`voice-agent run` (log `logs/run-cfg<N>.log`). Không gồm thời gian VAD chờ im lặng trước sự kiện stopped. Số lần bị cắt lời do
-người nói đếm. Mỗi cấu hình chỉ có 5 lượt, chênh lệch dưới khoảng 0,3s coi như không phân biệt được.
+học phí một tín chỉ). Latency là thời gian người dùng cảm nhận, từ lúc ngừng nói đến lúc bot bắt đầu nói, tính bằng
+`python -m voice_agent.latency logs/run-cfg<N>.log` (`src/voice_agent/latency.py`, test ở `tests/test_latency.py`): mốc
+ngừng nói là lần VAD báo im lặng cuối cùng của lượt trừ `VAD_STOP_SECS`, mốc kết thúc là `Bot started speaking`. Cách đo
+ban đầu tính từ `User stopped speaking` và bỏ sót thời gian smart turn chờ (tới 3s), làm một lượt 5,90s hiện thành 0,89s.
+Số lần bị cắt lời do người nói đếm. Mỗi cấu hình chỉ có 5 lượt, chênh lệch dưới khoảng 0,3s coi như không phân biệt được.
 
 | # | Thay đổi so với baseline | Latency TB (s) | Số lần bị cắt lời | Đúng / tổng | Nhận xét |
 | --- | --- | ---: | ---: | ---: | --- |
-| 0 | Baseline: Deepgram `nova-3`, `gemini-3.5-flash-lite`, Cartesia, `VAD_STOP_SECS=0.2` | 2,58 (trung vị 1,90) | 0 | 5 / 5 | Một lượt mất 5,90s: smart turn chốt "nói xong" sau "Trượt bao nhiêu", phần cuối câu tới muộn mở lượt mới theo transcription và chờ timeout khoảng 5s. Bốn lượt còn lại 1,36 đến 1,92s. Mỗi lượt gọi LLM hai lần (TTFB 0,43 đến 0,98s), STT khoảng 0,5s, TTS khoảng 0,19s |
-| 1 | `VAD_STOP_SECS=0.6` | TODO | TODO | TODO | TODO |
+| 0 | Baseline: Deepgram `nova-3`, `gemini-3.5-flash-lite`, Cartesia, `VAD_STOP_SECS=0.2` | 2,80 (trung vị 2,12) | 0 | 5 / 5 | Lượt 1 mất 6,12s: smart turn chốt "nói xong" sau "Trượt bao nhiêu", phần cuối câu tới muộn mở lượt mới theo transcription, chờ timeout khoảng 5s. Bốn lượt còn lại 1,57 đến 2,13s. Mỗi lượt gọi LLM hai lần (TTFB 0,43 đến 0,98s), STT khoảng 0,5s, TTS khoảng 0,19s |
+| 1 | `VAD_STOP_SECS=0.6` | 2,83 (trung vị 2,33) | 0 | 5 / 5 | Trung vị chậm hơn baseline 0,21s, dưới ngưỡng nhiễu, không cắt lời ít hơn vì baseline cũng 0 lần. Lượt 2 mất 5,12s: smart turn đoán câu chưa xong và chờ 3s im lặng. Pipecat cảnh báo stop_secs 0.6 khác mức khuyến nghị 0.2 và bỏ thời gian chờ STT, TTFB của Deepgram tăng từ khoảng 0,5s lên khoảng 0,92s |
 | 2 | `LLM_MODEL=gemini-3.5-flash` | TODO | TODO | TODO | TODO |
 | 3 | `STT_MODEL=nova-2` | TODO | TODO | TODO | TODO |
 
