@@ -71,7 +71,7 @@ Phiên `a81e4951`, ngày 12/12/2026, cấu hình chốt (Deepgram `nova-3`, `gem
 | 24 | Năm hai rồi đổi ngành được nữa không? | Năm hai rồi đổi ngành có được không? | Chỉ xét sau năm thứ nhất, từ năm hai không được chuyển (Điều 17) | Đúng | |
 | 25 | Muốn học thêm một bằng nữa thì sao? | Học thêm một bằng nữa thì sao? | Từ năm hai, CPA từ trung bình, đạt điều kiện trúng tuyển, giữ CPA và không bị cảnh báo (Điều 18) | Đúng | |
 | 26 | Trượt bao nhiêu tín thì bị cảnh báo? | Bao nhiêu tín thì bị cảnh báo. | Trượt hơn 8 tín trong kỳ, "trượt hơn 16 tín chỉ tích lũy", hoặc nợ đọng hơn 24 tín (Điều 19) | Sai một chi tiết | Tài liệu: trượt hơn 16 tín **trong học kỳ** thì nâng hai mức. Bot đổi thành "tích lũy" |
-| 27 | Đang bị cảnh báo thì đăng ký được mấy tín? | (chưa hỏi) | | | Người nói bỏ sót câu này trong phiên |
+| 27 | Đang bị cảnh báo thì đăng ký được mấy tín? | Lần 1: "…đăng ký được máy tính." Lần 2: "…đăng ký được mấy tín." | Tối đa 14 tín chương trình chuẩn, 18 tín ELITECH và hợp tác quốc tế mỗi kỳ chính (Điều 19) | Đúng | Bỏ sót ở phiên CP5, hỏi lại ở phiên quay video `6123116d` (cùng cấu hình). STT nghe "mấy tín" thành "máy tính", bot vẫn trả lời đúng |
 | 28 | Trường hợp nào bị đuổi học? | Trường hợp nào bị đuổi học? | Cảnh báo mức 3 lần hai liên tiếp, quá thời gian tối đa, không còn khả năng tốt nghiệp, đình chỉ 2 lần vì học phí (Điều 9, 19) | Đúng | |
 | 29 | Học phí một tín chỉ năm nay bao nhiêu tiền? | Học phí một tin chỉ năm nay là bao nhiêu tiền? | Xin lỗi, chưa có thông tin trong tài liệu | Từ chối đúng | Tool trả `found=true` (mục rút học phần), LLM vẫn từ chối |
 | 30 | Ký túc xá Bách khoa ở đâu? | Ký túc xá bách hỏa đau? | Xin lỗi, chưa có thông tin trong tài liệu | Từ chối đúng | Từ chối không gọi tool |
@@ -85,7 +85,7 @@ Sau câu 33, người dùng im lặng 30 giây: bot không nói gì, đúng hàn
 
 | Chỉ số | Giá trị |
 | --- | --- |
-| Trả lời đúng tài liệu (trong phạm vi) | 26 / 27 câu đã hỏi (câu 27 chưa hỏi). Câu 5 đúng sau một lần bot hỏi lại. Câu 16 và 23 đúng nhưng có suy diễn hoặc thiếu ý |
+| Trả lời đúng tài liệu (trong phạm vi) | 27 / 28 (câu 27 hỏi ở phiên `6123116d`). Câu 5 đúng sau một lần bot hỏi lại. Câu 16 và 23 đúng nhưng có suy diễn hoặc thiếu ý |
 | Từ chối đúng (ngoài phạm vi) | 5 / 5 |
 | Câu bịa thông tin | 1 sai chi tiết (câu 26, "16 tín chỉ tích lũy"), 1 suy diễn nhẹ không có trong tài liệu (câu 16) |
 | Lỗi STT (nghe sai làm hỏng câu trả lời) | 1 (câu 5 lần đầu mất "Lớp ít", bot hỏi lại). 13 câu khác STT nghe sai hoặc mất từ (câu 2, 6, 13, 14, 18, 23, 24, 25, 26, 29, 30, 32, 33) nhưng câu trả lời vẫn đúng ý |
