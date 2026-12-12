@@ -104,7 +104,7 @@ dấu phẩy ("7,5", "2,0"), vì Cartesia không đọc được "7.0" (thấy �
 | STT nghe sai / câu mơ hồ | Hỏi lại một câu ngắn (quy tắc 6 trong system prompt) | Có một phần: STT nghe sai "Túc xà", "buộc tôi học", "tiến chỉ", "tuổi đa" nhưng LLM vẫn hiểu và trả lời đúng, chưa gặp câu mơ hồ tới mức bot phải hỏi lại |
 | Người dùng ngắt lời | Bot dừng nói ngay, nghe câu mới (`ALLOW_INTERRUPTIONS=true`). Transcript ghi `interrupted=true` cho lượt bị cắt | Có (CP1, phiên `64ae3ee2`): bot dừng sau "Sinh viên bị buộc thôi học khi bị". Một tiếng "À" của người dùng cũng đủ ngắt bot |
 | Provider lỗi 401/429/timeout | Key sai bị chặn từ lúc khởi động bằng `voice-agent check --online`. Lỗi lúc chạy thì Pipecat log lỗi, lượt đó không có câu trả lời, người dùng hỏi lại | 401: có, `check --online` xác nhận 3 key hợp lệ. Gemini từng trả 503 "high demand" khi thử bằng text. Lúc chạy voice (phiên `812f2b8b`): lỗi 400 làm Pipecat đánh dấu LLM "can no longer do its job", bot im lặng đến hết phiên, người dùng phải kết nối lại |
-| Người dùng im lặng lâu | Bot chờ, không tự nói (chưa làm bài nâng cao D) | TODO |
+| Người dùng im lặng lâu | Bot chờ, không tự nói (chưa làm bài nâng cao D) | Có (CP5, phiên `a81e4951`): người dùng im lặng 30 giây sau câu cuối, bot không nói gì |
 
 ## 6. Reproducibility
 
@@ -112,4 +112,4 @@ dấu phẩy ("7,5", "2,0"), vì Cartesia không đọc được "7.0" (thấy �
 - Model: Deepgram `nova-3`, Gemini `gemini-3.5-flash-lite`, Cartesia (model mặc định của Pipecat 1.18.0), Silero VAD.
 - Lệnh: `voice-agent check --online`, `voice-agent eval`, `voice-agent run`, rồi mở `http://localhost:7860/client` trên Chrome.
 - Máy: Windows 10 (10.0.19045), CPU Intel 64-bit.
-- Mạng, tai nghe hay loa ngoài khi đo latency: TODO
+- Mạng Wi-Fi, loa ngoài (không dùng tai nghe) khi đo latency ở CP1, CP4 và CP5. Dù dùng loa ngoài, không thấy lần nào bot tự ngắt vì nghe tiếng của chính nó.
