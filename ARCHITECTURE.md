@@ -80,7 +80,7 @@ Số lần bị cắt lời do người nói đếm. Mỗi cấu hình chỉ có
 | --- | --- | ---: | ---: | ---: | --- |
 | 0 | Baseline: Deepgram `nova-3`, `gemini-3.5-flash-lite`, Cartesia, `VAD_STOP_SECS=0.2` | 2,80 (trung vị 2,12) | 0 | 5 / 5 | Lượt 1 mất 6,12s: smart turn chốt "nói xong" sau "Trượt bao nhiêu", phần cuối câu tới muộn mở lượt mới theo transcription, chờ timeout khoảng 5s. Bốn lượt còn lại 1,57 đến 2,13s. Mỗi lượt gọi LLM hai lần (TTFB 0,43 đến 0,98s), STT khoảng 0,5s, TTS khoảng 0,19s |
 | 1 | `VAD_STOP_SECS=0.6` | 2,83 (trung vị 2,33) | 0 | 5 / 5 | Trung vị chậm hơn baseline 0,21s, dưới ngưỡng nhiễu, không cắt lời ít hơn vì baseline cũng 0 lần. Lượt 2 mất 5,12s: smart turn đoán câu chưa xong và chờ 3s im lặng. Pipecat cảnh báo stop_secs 0.6 khác mức khuyến nghị 0.2 và bỏ thời gian chờ STT, TTFB của Deepgram tăng từ khoảng 0,5s lên khoảng 0,92s |
-| 2 | `LLM_MODEL=gemini-3.5-flash` | TODO | TODO | TODO | TODO |
+| 2 | `LLM_MODEL=gemini-3.5-flash` | 6,79 (trung vị 8,44) | 0 | 5 / 5 nội dung, cả 5 câu bị đọc lặp | LLM TTFB 3 đến 16s (câu đầu 15,85s, người dùng phải hỏi "Alo"). Mỗi câu trả lời được gửi sang TTS hai lần nên bot đọc lặp, chưa rõ nguyên nhân, không gặp với `flash-lite`. Model viết số thập phân bằng dấu chấm ("7.0", "2.0"), Cartesia đọc không ra; `flash-lite` viết "7,9", "hai phẩy không". Loại cấu hình này |
 | 3 | `STT_MODEL=nova-2` | TODO | TODO | TODO | TODO |
 
 Kết luận cấu hình chốt và trade-off: TODO
